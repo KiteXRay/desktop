@@ -167,6 +167,47 @@ func ExtractSubID(subURL string, body []byte, headers http.Header) string {
 	return ""
 }
 
+// MaxSubscriptionBodySize caps how much of a subscription response is read,
+// so a hostile or broken endpoint cannot exhaust memory.
+const MaxSubscriptionBodySize = 8 << 20 // 8 MiB
+
+var errBodyTooLarge = fmt.Errorf("response exceeds %d bytes", MaxSubscriptionBodySize)
+
+// newSubscriptionHTTPClient returns the client used to fetch subscriptions.
+// TLS certificates are always verified: the subscription decides which
+// servers all of the user's traffic goes through, and an attacker on the
+// network path is exactly who a VPN user needs protection from.
+func newSubscriptionHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 15 * time.Second,
+		Transport: &http.Transport{
+			TLSClientConfig:   &tls.Config{MinVersion: tls.VersionTLS12},
+			ForceAttemptHTTP2: true,
+		},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("stopped after 10 redirects")
+			}
+			if via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+				return errors.New("refusing redirect from https to a non-https subscription URL")
+			}
+			return nil
+		},
+	}
+}
+
+// readLimited reads r fully, failing if it yields more than limit bytes.
+func readLimited(r io.Reader, limit int64) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > limit {
+		return nil, errBodyTooLarge
+	}
+	return b, nil
+}
+
 // FetchSubscription retrieves and parses connection links from a subscription URL.
 func FetchSubscription(subURL, customLabel string) ([]string, *Subscription, error) {
 	subURL = strings.TrimSpace(subURL)
@@ -174,14 +215,7 @@ func FetchSubscription(subURL, customLabel string) ([]string, *Subscription, err
 		return nil, nil, errors.New("invalid subscription URL: must start with http:// or https://")
 	}
 
-	client := &http.Client{
-		Timeout: 15 * time.Second,
-		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{
-				InsecureSkipVerify: true, // Allow IP-based subscription endpoints with self-signed/domain certs
-			},
-		},
-	}
+	client := newSubscriptionHTTPClient()
 
 	req, err := http.NewRequest("GET", subURL, nil)
 	if err != nil {
@@ -200,7 +234,7 @@ func FetchSubscription(subURL, customLabel string) ([]string, *Subscription, err
 		return nil, nil, fmt.Errorf("subscription returned HTTP %d: %s", resp.StatusCode, resp.Status)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := readLimited(resp.Body, MaxSubscriptionBodySize)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read subscription body: %w", err)
 	}

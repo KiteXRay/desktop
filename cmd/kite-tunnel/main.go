@@ -11,7 +11,6 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -169,7 +168,7 @@ func cleanupBypassRoutes(routeManager *route.Route, opts []*route.Opts) {
 func main() {
 	checkFlag := flag.Bool("check", false, "check network privileges and exit (0 = ok, 1 = missing)")
 	cleanFlag := flag.Bool("clean", false, "clean stuck TUN devices and routes and exit")
-	fixPerms := flag.String("fix-perms", "", "recursively fix ownership of path to calling user UID/GID")
+	fixPerms := flag.String("fix-perms", "", "repair ownership of the calling user's own Kite config directory (only that directory is accepted)")
 	engine := flag.String("engine", "pipe2socks", "tunnel engine: pipe2socks, awg")
 	awgLink := flag.String("awg-link", "", "WireGuard / AmneziaWG configuration URI link")
 	socks5 := flag.String("socks5", "127.0.0.1:10808", "local SOCKS5 proxy address")
@@ -185,22 +184,13 @@ func main() {
 	configPath := flag.String("config", "", "path to connections.json config file for bridge mode")
 	flag.Parse()
 
-	// Fix user permissions mode (runs as setuid root to repair root-owned config files)
+	// Repair ownership of the caller's own Kite config directory after a
+	// root-run Kite left root-owned files in it. On macOS this binary is
+	// setuid root, so the operation is strictly confined (see fixperms_unix.go).
 	if *fixPerms != "" {
-		uid := os.Getuid()
-		gid := os.Getgid()
-		if uid != 0 {
-			_ = filepath.Walk(*fixPerms, func(path string, info os.FileInfo, err error) error {
-				if err == nil {
-					_ = os.Chown(path, uid, gid)
-					if info.IsDir() {
-						_ = os.Chmod(path, 0755)
-					} else {
-						_ = os.Chmod(path, 0644)
-					}
-				}
-				return nil
-			})
+		if err := runFixPerms(*fixPerms); err != nil {
+			fmt.Fprintf(os.Stderr, "fix-perms: %v\n", err)
+			os.Exit(1)
 		}
 		os.Exit(0)
 	}
