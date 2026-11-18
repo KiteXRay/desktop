@@ -123,7 +123,7 @@ type App struct {
 	stopTicker     chan struct{}
 	tunnelModeMu   sync.RWMutex
 	tunnelMode     string
-	systemProxyOn  bool
+	systemProxyOn  atomic.Bool
 	sleepWatcher   *sleepwatch.Watcher
 	isReconnecting atomic.Bool
 	updateMu       sync.Mutex
@@ -524,10 +524,10 @@ func (a *App) connectInternal(id string) error {
 
 	if currentMode == "proxy" {
 		_ = proxy.SetSystemProxy(true, "127.0.0.1", client.DefaultHTTPPort, client.DefaultSocksPort)
-		a.systemProxyOn = true
-	} else if a.systemProxyOn {
+		a.systemProxyOn.Store(true)
+	} else if a.systemProxyOn.Load() {
 		_ = proxy.SetSystemProxy(false, "127.0.0.1", client.DefaultHTTPPort, client.DefaultSocksPort)
-		a.systemProxyOn = false
+		a.systemProxyOn.Store(false)
 	}
 
 	if a.onTrayUpdate != nil {
@@ -537,7 +537,7 @@ func (a *App) connectInternal(id string) error {
 	a.saveFile.SaveWindowAndSettings()
 
 	a.emit("connections:changed", a.GetConnections())
-	a.emit("proxy:status", a.systemProxyOn)
+	a.emit("proxy:status", a.systemProxyOn.Load())
 	a.emit("connection:status", map[string]any{
 		"status": "connected",
 		"id":     id,
@@ -567,9 +567,9 @@ func (a *App) Disconnect() error {
 		}
 	}
 
-	if a.systemProxyOn {
+	if a.systemProxyOn.Load() {
 		_ = proxy.SetSystemProxy(false, "127.0.0.1", client.DefaultHTTPPort, client.DefaultSocksPort)
-		a.systemProxyOn = false
+		a.systemProxyOn.Store(false)
 	}
 
 	if currentActive == "" {
@@ -738,9 +738,33 @@ func (a *App) GrantNetworkPrivileges() (bool, error) {
 }
 
 func (a *App) OpenURL(targetURL string) {
+	if !isAllowedExternalURL(targetURL) {
+		slog.Warn("Refusing to open URL with a non-http(s) scheme", "url", targetURL)
+		return
+	}
 	if app := application.Get(); app != nil && app.Browser != nil {
 		_ = app.Browser.OpenURL(targetURL)
 	}
+}
+
+// isAllowedExternalURL reports whether a URL may be handed to the system
+// browser. Only absolute http and https URLs with a host are allowed, so the
+// webview cannot open file:, smb: or custom protocol handlers.
+func isAllowedExternalURL(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || strings.ContainsAny(raw, "\x00\r\n") {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https":
+	default:
+		return false
+	}
+	return u.Host != "" && u.Opaque == ""
 }
 
 func (a *App) GetClipboardText() (string, error) {
@@ -1077,35 +1101,16 @@ func (a *App) InstallUpdate(assetURL, releaseURL string) error {
 	a.updateMu.Unlock()
 
 	go func() {
-		destPath := ""
+		downloadDir := ""
 		defer func() {
 			a.updateMu.Lock()
 			a.isUpdating = false
 			a.updateCancel = nil
 			a.updateMu.Unlock()
-			if destPath != "" {
-				_ = os.Remove(destPath)
+			if downloadDir != "" {
+				_ = os.RemoveAll(downloadDir)
 			}
 		}()
-
-		if assetURL == "" {
-			assetURL = releaseURL
-		}
-
-		// If assetURL is not a downloadable file (or is the release webpage), open browser
-		if strings.HasPrefix(assetURL, "https://github.com/") && strings.Contains(assetURL, "/releases/tag/") {
-			a.OpenURL(releaseURL)
-			return
-		}
-
-		baseName := filepath.Base(assetURL)
-		if idx := strings.Index(baseName, "?"); idx != -1 {
-			baseName = baseName[:idx]
-		}
-		if baseName == "" || baseName == "." {
-			baseName = "kite-update"
-		}
-		destPath = filepath.Join(os.TempDir(), fmt.Sprintf("kite_%d_%s", time.Now().Unix(), baseName))
 
 		emitProgress := func(status string, pct float64, downloaded, total int64, errMsg string) {
 			a.emit("update:progress", map[string]any{
@@ -1116,26 +1121,88 @@ func (a *App) InstallUpdate(assetURL, releaseURL string) error {
 				"error":      errMsg,
 			})
 		}
+		fail := func(err error) {
+			slog.Error("Update aborted", "error", err)
+			emitProgress("error", 0, 0, 0, err.Error())
+		}
+
+		repo := a.GetAppInfo().RepoURL
+
+		// The URLs come from the webview. Prefer the release the backend
+		// resolved itself, and only fall back to a frontend URL that passes
+		// the release-download allow-list.
+		a.updateMu.Lock()
+		var rel updater.ReleaseInfo
+		haveRel := a.latestRelease != nil
+		if haveRel {
+			rel = *a.latestRelease
+		}
+		a.updateMu.Unlock()
+
+		releasePage := releaseURL
+		if haveRel && rel.ReleaseURL != "" {
+			releasePage = rel.ReleaseURL
+		}
+
+		downloadURL := assetURL
+		expectedSHA := ""
+		if haveRel && rel.AssetName != "" && rel.AssetURL != "" {
+			if assetURL != "" && assetURL != rel.AssetURL {
+				slog.Warn("Ignoring update asset URL from the UI in favour of the resolved release", "requested", assetURL, "using", rel.AssetURL)
+			}
+			downloadURL = rel.AssetURL
+			expectedSHA = rel.ExpectedSHA
+		}
+		if downloadURL == "" {
+			downloadURL = releasePage
+		}
+
+		// If there is no downloadable file (or it is the release webpage), open browser
+		if strings.HasPrefix(downloadURL, "https://github.com/") && strings.Contains(downloadURL, "/releases/tag/") {
+			a.OpenURL(releasePage)
+			return
+		}
+
+		parsedURL, baseName, err := updater.ValidateAssetURL(downloadURL, repo)
+		if err != nil {
+			fail(fmt.Errorf("refusing update download: %w", err))
+			return
+		}
+		downloadURL = parsedURL.String()
+		if baseName == "" || baseName == "." || baseName == "/" {
+			baseName = "kite-update"
+		}
+
+		downloadDir, err = updater.NewDownloadDir()
+		if err != nil {
+			fail(fmt.Errorf("create download directory: %w", err))
+			return
+		}
+		destPath := filepath.Join(downloadDir, baseName)
 
 		emitProgress("downloading", 0, 0, 0, "")
 
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		a.updateMu.Lock()
 		a.updateCancel = cancel
-		expectedSHA := ""
-		if a.latestRelease != nil && (a.latestRelease.AssetURL == assetURL || a.latestRelease.AssetName == baseName) {
-			expectedSHA = a.latestRelease.ExpectedSHA
-		}
-		if expectedSHA == "" {
-			if sha, errFetch := updater.FetchAssetChecksum(ctx, a.GetAppInfo().RepoURL, baseName); errFetch == nil && sha != "" {
-				expectedSHA = sha
-			}
-		}
 		a.updateMu.Unlock()
 		defer cancel()
 
+		if expectedSHA == "" {
+			if sha, errFetch := updater.FetchAssetChecksum(ctx, repo, baseName); errFetch == nil && sha != "" {
+				expectedSHA = sha
+			} else if errFetch != nil {
+				slog.Warn("Failed to fetch update checksum", "error", errFetch)
+			}
+		}
+		// Never install a payload that cannot be verified.
+		if !updater.IsSHA256Hex(expectedSHA) {
+			fail(errors.New("Security check failed: no SHA-256 checksum is published for this update, refusing to install it"))
+			return
+		}
+
 		var lastEmit time.Time
-		err := updater.DownloadFile(ctx, assetURL, destPath, func(dl, tot int64) {
+		err = updater.DownloadFile(ctx, downloadURL, destPath, func(dl, tot int64) {
 			now := time.Now()
 			if now.Sub(lastEmit) > 100*time.Millisecond || dl == tot {
 				lastEmit = now
@@ -1158,19 +1225,17 @@ func (a *App) InstallUpdate(assetURL, releaseURL string) error {
 			return
 		}
 
-		// Verify SHA256 checksum if available
-		if expectedSHA != "" {
-			if errChk := updater.VerifyFileSHA256(destPath, expectedSHA); errChk != nil {
-				slog.Error("Failed checksum verification for update payload", "error", errChk)
-				emitProgress("error", 0, 0, 0, fmt.Sprintf("Security check failed: %v", errChk))
-				return
-			}
-			slog.Info("Checksum verification passed for update payload", "sha256", expectedSHA)
+		// Verify the SHA256 checksum (always required, checked above)
+		if errChk := updater.VerifyFileSHA256(destPath, expectedSHA); errChk != nil {
+			slog.Error("Failed checksum verification for update payload", "error", errChk)
+			emitProgress("error", 0, 0, 0, fmt.Sprintf("Security check failed: %v", errChk))
+			return
 		}
+		slog.Info("Checksum verification passed for update payload", "sha256", expectedSHA)
 
 		emitProgress("applying", 100, 0, 0, "")
 
-		err = updater.ApplyDownloadedUpdate(destPath, releaseURL, func() {
+		err = updater.ApplyDownloadedUpdate(destPath, releasePage, func() {
 			_ = a.Disconnect()
 			_ = clean.ClearStuckNetwork()
 		})
@@ -1384,14 +1449,14 @@ func (a *App) SetTunnelMode(mode string) error {
 
 			if mode == "proxy" {
 				_ = proxy.SetSystemProxy(true, "127.0.0.1", client.DefaultHTTPPort, client.DefaultSocksPort)
-				a.systemProxyOn = true
-			} else if a.systemProxyOn {
+				a.systemProxyOn.Store(true)
+			} else if a.systemProxyOn.Load() {
 				_ = proxy.SetSystemProxy(false, "127.0.0.1", client.DefaultHTTPPort, client.DefaultSocksPort)
-				a.systemProxyOn = false
+				a.systemProxyOn.Store(false)
 			}
 
 			a.emit("connections:changed", a.GetConnections())
-			a.emit("proxy:status", a.systemProxyOn)
+			a.emit("proxy:status", a.systemProxyOn.Load())
 			a.emit("connection:status", map[string]any{
 				"status": "connected",
 				"id":     activeID,
@@ -1402,12 +1467,12 @@ func (a *App) SetTunnelMode(mode string) error {
 				a.PingConnection(activeID)
 			}()
 		}
-	} else if a.systemProxyOn {
+	} else if a.systemProxyOn.Load() {
 		_ = proxy.SetSystemProxy(false, "127.0.0.1", client.DefaultHTTPPort, client.DefaultSocksPort)
-		a.systemProxyOn = false
+		a.systemProxyOn.Store(false)
 	}
 
-	a.emit("proxy:status", a.systemProxyOn)
+	a.emit("proxy:status", a.systemProxyOn.Load())
 	a.emit("mode:changed", mode)
 
 	if a.onTrayUpdate != nil {
@@ -1431,9 +1496,9 @@ func (a *App) GetProxyEndpoints() ProxyEndpointsDTO {
 func (a *App) SetSystemProxy(enabled bool) error {
 	err := proxy.SetSystemProxy(enabled, "127.0.0.1", client.DefaultHTTPPort, client.DefaultSocksPort)
 	if err == nil {
-		a.systemProxyOn = enabled
+		a.systemProxyOn.Store(enabled)
 	}
-	a.emit("proxy:status", a.systemProxyOn)
+	a.emit("proxy:status", a.systemProxyOn.Load())
 	return err
 }
 
@@ -1525,9 +1590,9 @@ func (a *App) handleSystemWakeUp() {
 		target.SetActive(false)
 	}
 	a.SetActiveID("")
-	if a.systemProxyOn {
+	if a.systemProxyOn.Load() {
 		_ = proxy.SetSystemProxy(false, "127.0.0.1", client.DefaultHTTPPort, client.DefaultSocksPort)
-		a.systemProxyOn = false
+		a.systemProxyOn.Store(false)
 	}
 	_ = clean.ClearStuckNetwork()
 	a.connectMu.Unlock()
@@ -1571,9 +1636,9 @@ func (a *App) handleSystemWakeUp() {
 			target.SetActive(false)
 		}
 		a.SetActiveID("")
-		if a.systemProxyOn {
+		if a.systemProxyOn.Load() {
 			_ = proxy.SetSystemProxy(false, "127.0.0.1", client.DefaultHTTPPort, client.DefaultSocksPort)
-			a.systemProxyOn = false
+			a.systemProxyOn.Store(false)
 		}
 		_ = clean.ClearStuckNetwork()
 		a.connectMu.Unlock()
