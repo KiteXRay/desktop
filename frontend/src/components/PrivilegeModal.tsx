@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ShieldAlert, Copy, Check, Terminal, RefreshCw, X, KeyRound, Loader2 } from 'lucide-react';
+import { ShieldAlert, Terminal, RefreshCw, KeyRound } from 'lucide-react';
+import { Button, Callout, CopyButton, Eyebrow, Modal } from './ui';
 
 interface PrivilegeModalProps {
   isOpen: boolean;
@@ -11,26 +12,16 @@ interface PrivilegeModalProps {
   onGrantWithPkexec: () => Promise<boolean>;
 }
 
-export const PrivilegeModal: React.FC<PrivilegeModalProps> = ({
-  isOpen,
-  command,
-  os,
-  onClose,
-  onCheckAgain,
-  onGrantWithPkexec,
-}) => {
-  const [copied, setCopied] = useState(false);
+export const PrivilegeModal: React.FC<PrivilegeModalProps> = ({ isOpen, command, os, onClose, onCheckAgain, onGrantWithPkexec }) => {
   const [isGranting, setIsGranting] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [grantError, setGrantError] = useState<string | null>(null);
 
-  if (!isOpen) return null;
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(command);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
+  const shownCommand =
+    command ||
+    (os === 'darwin'
+      ? 'sudo chown root:wheel /Applications/Kite.app/Contents/MacOS/kite-tunnel && sudo chmod 4755 /Applications/Kite.app/Contents/MacOS/kite-tunnel'
+      : 'sudo setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip /opt/kite/kite-tunnel');
 
   const handleGrant = async () => {
     setIsGranting(true);
@@ -57,7 +48,7 @@ export const PrivilegeModal: React.FC<PrivilegeModalProps> = ({
       if (ok) {
         onClose();
       } else {
-        setGrantError('Network privileges still missing. Please make sure the command ran with sudo.');
+        setGrantError('Network privileges are still missing. Make sure the command ran with sudo.');
       }
     } catch (err: any) {
       setGrantError(err?.message || 'Check failed.');
@@ -67,110 +58,50 @@ export const PrivilegeModal: React.FC<PrivilegeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col gap-4 p-6 animate-in zoom-in-95 duration-200">
-        
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-100">Network Privileges Required</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {os === 'darwin'
-                  ? 'Kite requires administrator privileges to run the tunnel helper.'
-                  : 'Kite requires network capabilities to run the tunnel helper.'}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Command Box */}
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
-            <span className="flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5 text-slate-400" />
-              <span>Run in terminal:</span>
-            </span>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 transition-colors cursor-pointer"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-400">Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copy Command</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="p-3 bg-slate-950/80 border border-slate-800 rounded-xl font-mono text-xs text-amber-200/90 break-all select-all leading-relaxed">
-            {command || (os === 'darwin' ? 'sudo chown root:wheel /Applications/Kite.app/Contents/MacOS/kite-tunnel && sudo chmod 4755 /Applications/Kite.app/Contents/MacOS/kite-tunnel' : 'sudo setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip /opt/kite/kite-tunnel')}
-          </div>
-        </div>
-
-        {grantError && (
-          <div className="text-xs text-rose-400 bg-rose-950/30 border border-rose-500/20 p-2.5 rounded-xl">
-            {grantError}
-          </div>
-        )}
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-800/80">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
-          >
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      locked={isGranting}
+      title="Network privileges required"
+      description={
+        os === 'darwin'
+          ? 'Tunnel and Bridge modes need administrator rights for the tunnel helper.'
+          : 'Tunnel and Bridge modes need network capabilities for the tunnel helper.'
+      }
+      icon={ShieldAlert}
+      iconTone="warn"
+      size="lg"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={isGranting} className="mr-auto">
             Dismiss
-          </button>
-
-          <button
-            type="button"
-            disabled={isChecking || isGranting}
-            onClick={handleCheck}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-medium text-slate-200 border border-slate-700 transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isChecking ? 'animate-spin' : ''}`} />
-            <span>Check Again</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isGranting || isChecking}
-            onClick={handleGrant}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-xs font-semibold text-white shadow-lg shadow-amber-600/20 transition-all cursor-pointer"
-          >
-            {isGranting ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Granting privileges...</span>
-              </>
-            ) : (
-              <>
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>Grant Privileges</span>
-              </>
-            )}
-          </button>
+          </Button>
+          <Button variant="secondary" icon={RefreshCw} onClick={handleCheck} loading={isChecking} disabled={isGranting}>
+            Check again
+          </Button>
+          <Button variant="warn" icon={KeyRound} onClick={handleGrant} loading={isGranting} disabled={isChecking}>
+            {isGranting ? 'Granting…' : 'Grant privileges'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-xs text-fg-muted leading-relaxed">
+          Click <span className="text-fg font-medium">Grant privileges</span> to authorise once with your system password, or run
+          this command yourself. System Proxy mode works without it.
+        </p>
+        <div className="rounded-lg border border-line bg-sunken">
+          <div className="flex items-center justify-between pl-3 pr-1.5 py-1.5 border-b border-line">
+            <span className="flex items-center gap-1.5">
+              <Terminal className="w-3.5 h-3.5 text-fg-subtle" />
+              <Eyebrow>Terminal</Eyebrow>
+            </span>
+            <CopyButton text={shownCommand} label="Copy command" size="xs" />
+          </div>
+          <div className="px-3 py-2.5 font-mono text-[11px] text-warn/90 break-all leading-relaxed selectable-text">{shownCommand}</div>
         </div>
-
+        {grantError && <Callout tone="danger">{grantError}</Callout>}
       </div>
-    </div>
+    </Modal>
   );
 };

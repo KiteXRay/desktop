@@ -87,7 +87,15 @@ declare global {
   }
 }
 
+// Dev-only browser preview with mocked bindings: `npm run dev` → http://localhost:5173/?mock
+// `import.meta.env.DEV` is statically false in production builds, so this is removed there.
+const devMock =
+  import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('mock')
+    ? (await import('./devMock')).createDevMock()
+    : null;
+
 const getApp = () => {
+  if (devMock) return devMock.app as any;
   if (WailsApp && typeof (WailsApp as any).GetConnections === 'function') {
     return WailsApp as any;
   }
@@ -95,6 +103,7 @@ const getApp = () => {
 };
 
 function onEvent<T = any>(eventName: string, callback: (data: T) => void): () => void {
+  if (devMock) return devMock.on(eventName, callback);
   try {
     if (typeof WailsEvents?.On === 'function') {
       return WailsEvents.On(eventName, (event: any) => {

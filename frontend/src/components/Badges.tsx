@@ -1,4 +1,5 @@
 import React from 'react';
+import { Badge } from './ui';
 
 interface ProtocolBadgeProps {
   protocol?: string;
@@ -6,59 +7,31 @@ interface ProtocolBadgeProps {
   flow?: string;
   network?: string;
   security?: string;
+  /** Show only the most important badges (protocol + security). */
+  minimal?: boolean;
 }
 
-export const ProtocolBadges: React.FC<ProtocolBadgeProps> = ({
-  protocol,
-  tls,
-  flow,
-  network,
-  security,
-}) => {
+export function protocolTone(protocol?: string): 'ok' | 'accent' | 'down' {
+  const p = (protocol || '').toLowerCase();
+  if (p === 'wireguard') return 'ok';
+  if (p === 'awg' || p === 'amneziawg') return 'down';
+  return 'accent';
+}
+
+export const ProtocolBadges: React.FC<ProtocolBadgeProps> = ({ protocol, tls, flow, network, security, minimal = false }) => {
+  const sec = (security || '').toLowerCase();
+  const tlsVal = (tls || '').toLowerCase();
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      {protocol && (
-        <span
-          className={`inline-flex items-center justify-center px-1.5 py-0.5 text-[9px] font-normal uppercase tracking-wider rounded border leading-none ${
-            protocol.toLowerCase() === 'wireguard'
-              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
-              : protocol.toLowerCase() === 'awg'
-              ? 'bg-teal-500/15 text-teal-300 border-teal-500/25'
-              : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/25'
-          }`}
-        >
-          {protocol}
-        </span>
-      )}
-
-      {security && security.toLowerCase() === 'reality' && (
-        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[9px] font-normal uppercase rounded border border-emerald-500/25 bg-emerald-500/15 text-emerald-300 leading-none">
-          REALITY
-        </span>
-      )}
-
-      {tls && tls.toLowerCase() === 'tls' && (
-        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[9px] font-normal uppercase rounded border border-cyan-500/25 bg-cyan-500/15 text-cyan-300 leading-none">
-          TLS
-        </span>
-      )}
-
-      {tls && tls.toLowerCase() === 'none' && !security && (
-        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[9px] font-normal uppercase rounded border border-rose-500/30 bg-rose-500/20 text-rose-300 leading-none">
-          No TLS
-        </span>
-      )}
-
-      {network && (
-        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[9px] font-normal uppercase rounded border border-slate-700/60 bg-slate-800 text-slate-300 leading-none">
-          {network}
-        </span>
-      )}
-
-      {flow && (
-        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[9px] font-normal font-mono rounded border border-violet-500/20 bg-violet-500/10 text-violet-300 leading-none">
+    <div className="flex flex-wrap items-center gap-1 min-w-0">
+      {protocol && <Badge tone={protocolTone(protocol)}>{protocol}</Badge>}
+      {sec === 'reality' && <Badge tone="ok">Reality</Badge>}
+      {tlsVal === 'tls' && sec !== 'reality' && <Badge tone="down">TLS</Badge>}
+      {tlsVal === 'none' && !security && <Badge tone="danger">No TLS</Badge>}
+      {!minimal && network && <Badge>{network}</Badge>}
+      {!minimal && flow && (
+        <Badge mono className="max-w-[140px] truncate" title={flow}>
           {flow}
-        </span>
+        </Badge>
       )}
     </div>
   );
