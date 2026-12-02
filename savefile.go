@@ -20,6 +20,12 @@ import (
 const (
 	configSubdir   = "kite"
 	configFileName = "connections.json"
+
+	// connections.json holds server credentials (UUIDs, passwords, WireGuard
+	// private keys, subscription tokens), so it and its directory must only
+	// be accessible by the owner.
+	configDirPerm  os.FileMode = 0o700
+	configFilePerm os.FileMode = 0o600
 )
 
 type SavedState struct {
@@ -94,7 +100,8 @@ func serialize(item *connlist.Item) SavedState {
 
 func NewSaveFileWithPath(path string) *SaveFile {
 	dir := filepath.Dir(path)
-	_ = os.MkdirAll(dir, 0755)
+	_ = os.MkdirAll(dir, configDirPerm)
+	tightenConfigPerms(path)
 
 	defaultMode := "tunnel"
 	if runtime.GOOS == "darwin" {
@@ -166,9 +173,9 @@ func NewSaveFile() *SaveFile {
 }
 
 func isDirWritable(dir string) bool {
-	_ = os.MkdirAll(dir, 0755)
+	_ = os.MkdirAll(dir, configDirPerm)
 	testFile := filepath.Join(dir, ".kite_test_perm")
-	if err := os.WriteFile(testFile, []byte("1"), 0644); err != nil {
+	if err := os.WriteFile(testFile, []byte("1"), configFilePerm); err != nil {
 		return false
 	}
 	_ = os.Remove(testFile)
@@ -179,7 +186,10 @@ func fixPathOwnership(targetPath string) {
 	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
 		return
 	}
-	_ = os.Chmod(targetPath, 0755)
+	_ = os.Chmod(targetPath, configDirPerm)
+	// Files left root-owned by a root-run Kite can only be handed back with
+	// root rights. The helper accepts nothing but the calling user's own Kite
+	// config directory and never follows symlinks (cmd/kite-tunnel/fixperms_unix.go).
 	if tunnelBin, err := root.FindTunnelBinary(); err == nil && tunnelBin != "" {
 		cmd := exec.Command(tunnelBin, "--fix-perms", targetPath)
 		_ = cmd.Run()
@@ -496,17 +506,19 @@ func (s *SaveFile) Update(list *connlist.Collection) {
 
 func saveToDisk(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		_ = os.Chmod(dir, 0755)
-		if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, configDirPerm); err != nil {
+		_ = os.Chmod(dir, configDirPerm)
+		if err := os.MkdirAll(dir, configDirPerm); err != nil {
 			return fmt.Errorf("mkdir %s: %w", dir, err)
 		}
 	}
+	tightenConfigDirPerms(dir)
 
-	// 1. Try atomic temp file write
+	// 1. Try atomic temp file write (os.CreateTemp creates the file 0600)
 	tmpFile, err := os.CreateTemp(dir, "connections-*.tmp")
 	if err == nil {
 		tmpName := tmpFile.Name()
+		_ = tmpFile.Chmod(configFilePerm)
 		_, writeErr := tmpFile.Write(data)
 		_ = tmpFile.Sync()
 		_ = tmpFile.Close()
@@ -516,7 +528,7 @@ func saveToDisk(path string, data []byte) error {
 				return nil
 			}
 			// Rename may fail on some systems if destination exists with different perms
-			_ = os.Chmod(path, 0644)
+			_ = os.Chmod(path, configFilePerm)
 			_ = os.Remove(path)
 			if renameErr2 := os.Rename(tmpName, path); renameErr2 == nil {
 				return nil
@@ -525,9 +537,43 @@ func saveToDisk(path string, data []byte) error {
 		_ = os.Remove(tmpName)
 	}
 
-	// 2. Direct write fallback
-	_ = os.Chmod(path, 0644)
-	return os.WriteFile(path, data, 0644)
+	// 2. Direct write fallback. os.WriteFile only applies the mode when it
+	// creates the file, so tighten an existing file first.
+	_ = os.Chmod(path, configFilePerm)
+	return os.WriteFile(path, data, configFilePerm)
+}
+
+// tightenConfigDirPerms makes a Kite config directory private to its owner.
+// Only directories named after the Kite config subdir are touched, so a
+// caller-supplied path can never widen this to an unrelated directory.
+func tightenConfigDirPerms(dir string) {
+	if filepath.Base(dir) != configSubdir {
+		return
+	}
+	fi, err := os.Lstat(dir)
+	if err != nil || !fi.IsDir() {
+		return
+	}
+	if fi.Mode().Perm()&0o077 != 0 {
+		_ = os.Chmod(dir, configDirPerm)
+	}
+}
+
+// tightenConfigPerms repairs installs from before credentials were stored
+// privately: it removes group/other access from a config file and its Kite
+// config directory. Symlinks are left alone.
+func tightenConfigPerms(path string) {
+	if path == "" {
+		return
+	}
+	tightenConfigDirPerms(filepath.Dir(path))
+	fi, err := os.Lstat(path)
+	if err != nil || !fi.Mode().IsRegular() {
+		return
+	}
+	if fi.Mode().Perm()&0o077 != 0 {
+		_ = os.Chmod(path, configFilePerm)
+	}
 }
 
 // Load loads saved items into list, searching primary, alternate, and legacy locations.
@@ -555,6 +601,7 @@ func (s *SaveFile) Load(list *connlist.Collection) {
 		if p == "" {
 			continue
 		}
+		tightenConfigPerms(p)
 		if d, err := os.ReadFile(p); err == nil && len(d) > 0 {
 			var test json.RawMessage
 			if err := json.Unmarshal(d, &test); err == nil {

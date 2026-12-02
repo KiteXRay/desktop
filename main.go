@@ -415,7 +415,7 @@ func main() {
 		MinWidth:         400,
 		MinHeight:        520,
 		URL:              "/",
-		BackgroundColour: application.RGBA{Red: 2, Green: 6, Blue: 23, Alpha: 255}, // Slate-950
+		BackgroundColour: application.RGBA{Red: 9, Green: 10, Blue: 17, Alpha: 255}, // --color-canvas (#090a11)
 		Hidden:           isAutostart,
 	}
 

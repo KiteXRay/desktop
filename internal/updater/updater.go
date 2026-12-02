@@ -515,8 +515,21 @@ func DownloadFile(ctx context.Context, downloadURL, destPath string, progressFn 
 		return err
 	}
 	req.Header.Set("User-Agent", "Kite-Desktop-Updater")
+	if err := validateDownloadHost(req.URL); err != nil {
+		return err
+	}
 
-	client := &http.Client{Timeout: 30 * time.Minute}
+	client := &http.Client{
+		Timeout: 30 * time.Minute,
+		// GitHub redirects release downloads to its CDN; every hop must stay
+		// on https and on an allowed host.
+		CheckRedirect: func(r *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("stopped after 10 redirects")
+			}
+			return validateDownloadHost(r.URL)
+		},
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -527,7 +540,8 @@ func DownloadFile(ctx context.Context, downloadURL, destPath string, progressFn 
 		return fmt.Errorf("download returned status %d", resp.StatusCode)
 	}
 
-	out, err := os.Create(destPath)
+	// O_EXCL: never write into a file someone else created at this path.
+	out, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
