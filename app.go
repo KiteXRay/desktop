@@ -694,7 +694,7 @@ func (a *App) ResetTraffic(id string) error {
 	return nil
 }
 
-var appVersion = "1.5.0"
+var appVersion = "1.6.0"
 
 func (a *App) GetAppInfo() AppInfoDTO {
 	return AppInfoDTO{

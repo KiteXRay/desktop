@@ -93,7 +93,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
   };
 
   const repoUrl = appInfo?.repoUrl || 'https://github.com/KiteXRay/desktop';
-  const version = appInfo?.version || '—';
+  const version = appInfo?.version || '1.6.0';
   const isDownloading = updateProgress?.status === 'downloading';
   const isApplying = updateProgress?.status === 'applying';
 
