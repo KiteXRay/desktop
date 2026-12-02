@@ -107,7 +107,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
         />
         <div aria-hidden className="pointer-events-none absolute -bottom-28 right-24 w-64 h-64 rounded-full bg-[radial-gradient(closest-side,rgb(60_199_230/0.12),transparent)]" />
         <div className="relative p-6 flex flex-col sm:flex-row sm:items-center gap-5">
-          <img src="/icon.png" alt="Kite" draggable={false} className="w-16 h-16 rounded-2xl object-cover drop-shadow-[0_8px_24px_rgb(116_102_242/0.45)]" />
+          <img src="/icon.png" alt="Kite" draggable={false} className="w-16 h-16 rounded-2xl object-cover shadow-[0_10px_28px_-8px_rgb(116_102_242/0.55)]" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-semibold text-fg">{appInfo?.name || 'Kite'}</h1>

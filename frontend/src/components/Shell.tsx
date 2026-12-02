@@ -68,7 +68,7 @@ export function NavRail({
         src="/icon.png"
         alt="Kite"
         draggable={false}
-        className="w-8 h-8 rounded-lg object-cover mb-3 drop-shadow-[0_4px_12px_rgb(116_102_242/0.45)]"
+        className="w-8 h-8 rounded-lg object-cover mb-3 shadow-[0_4px_14px_-4px_rgb(116_102_242/0.55)]"
       />
       <RailButton icon={Server} label="Profiles" active={view === 'profiles'} onClick={() => onNavigate('profiles')} />
       <RailButton icon={Settings} label="Settings" active={view === 'settings'} onClick={() => onNavigate('settings')} />

@@ -148,7 +148,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
       <div className="h-full flex items-center justify-center p-8">
         <div className="max-w-sm w-full text-center flex flex-col items-center">
           <div className="relative mb-5">
-            <div className="absolute inset-0 blur-2xl bg-accent/25 rounded-full" aria-hidden />
+            <div className="absolute -inset-8 rounded-full bg-[radial-gradient(closest-side,rgb(116_102_242/0.3),transparent)]" aria-hidden />
             <img src="/icon.png" alt="" className="relative w-16 h-16 rounded-2xl object-cover" draggable={false} />
           </div>
           <h2 className="text-base font-semibold text-fg">No profiles yet</h2>
@@ -230,7 +230,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
             return (
               <div key={group.id} className="mt-1 first:mt-0">
                 {showHeader && (
-                  <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm -mx-2 px-2 pt-1">
+                  <div className="sticky top-0 z-10 bg-surface -mx-2 px-2 pt-1">
                     <div className="group/header flex items-center gap-1 rounded-md">
                       <button
                         type="button"

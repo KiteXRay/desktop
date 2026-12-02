@@ -21,11 +21,11 @@ const buttonVariants: Record<ButtonVariant, string> = {
     'bg-accent text-white hover:bg-accent-hover shadow-[0_1px_0_rgb(255_255_255/0.12)_inset,0_6px_16px_-6px_rgb(116_102_242/0.55)]',
   secondary: 'bg-raised text-fg border border-line hover:border-line-strong hover:bg-hover',
   ghost: 'text-fg-muted hover:text-fg hover:bg-hover',
-  danger: 'bg-danger text-white hover:brightness-110',
+  danger: 'bg-danger text-white hover:bg-[#f47e91]',
   'danger-soft': 'bg-danger/10 text-danger border border-danger/30 hover:bg-danger/18',
   success:
-    'bg-ok text-[#04130d] hover:brightness-110 shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_6px_16px_-6px_rgb(52_211_154/0.5)]',
-  warn: 'bg-warn text-[#1a1203] hover:brightness-110',
+    'bg-ok text-[#04130d] hover:bg-[#52dcab] shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_6px_16px_-6px_rgb(52_211_154/0.5)]',
+  warn: 'bg-warn text-[#1a1203] hover:bg-[#f5c46c]',
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
@@ -67,7 +67,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex items-center justify-center font-medium select-none transition-[background-color,border-color,color,filter,transform] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100',
+        'inline-flex items-center justify-center font-medium select-none transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100',
         buttonVariants[variant],
         buttonSizes[size],
         block && 'w-full',
@@ -703,7 +703,7 @@ export function Modal({
   const Body = onSubmit ? 'form' : 'div';
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#04050a]/75 backdrop-blur-[2px] animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#04050a]/80 animate-fade-in">
       <div
         role="dialog"
         aria-modal="true"
@@ -811,7 +811,7 @@ export function Toast({ message, type, onDismiss }: { message: string; type: Toa
     <div
       role={type === 'error' ? 'alert' : 'status'}
       aria-live="polite"
-      className="fixed bottom-5 left-1/2 z-[70] flex items-center gap-2.5 pl-3 pr-1.5 py-1.5 max-w-[min(30rem,calc(100vw-2rem))] rounded-lg border border-line-strong bg-raised/95 backdrop-blur-md shadow-[0_12px_32px_-8px_rgb(0_0_0/0.7)] text-xs text-fg animate-slide-up"
+      className="fixed bottom-5 left-1/2 z-[70] flex items-center gap-2.5 pl-3 pr-1.5 py-1.5 max-w-[min(30rem,calc(100vw-2rem))] rounded-lg border border-line-strong bg-raised shadow-[0_12px_32px_-8px_rgb(0_0_0/0.7)] text-xs text-fg animate-slide-up"
       style={{ transform: 'translateX(-50%)' }}
     >
       <Icon
