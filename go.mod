@@ -4,7 +4,6 @@ go 1.25.0
 
 require (
 	github.com/amnezia-vpn/amneziawg-go v0.2.19
-	github.com/energye/systray v1.0.3
 	github.com/godbus/dbus/v5 v5.2.2
 	github.com/google/uuid v1.6.0
 	github.com/goxray/core v0.0.4
