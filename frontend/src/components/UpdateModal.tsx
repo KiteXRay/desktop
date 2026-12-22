@@ -109,7 +109,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             {updateInfo.latestVersion}
           </Badge>
           {updateInfo.assetSize > 0 && (
-            <span className="ml-auto text-[11px] font-mono tabular text-fg-subtle">{formatBytes(updateInfo.assetSize, 1)}</span>
+            <span className="ml-auto text-[11px] tabular text-fg-subtle">{formatBytes(updateInfo.assetSize, 1)}</span>
           )}
         </div>
 

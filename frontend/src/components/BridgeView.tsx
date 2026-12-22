@@ -353,7 +353,7 @@ export const BridgeView: React.FC = () => {
                   <span className={cx('text-[13px] font-medium truncate', group.enabled ? 'text-fg' : 'text-fg-muted')}>
                     {group.name}
                   </span>
-                  <span className="text-[11px] font-mono tabular text-fg-subtle shrink-0">
+                  <span className="text-[11px] tabular text-fg-subtle shrink-0">
                     {groupRules.length} {groupRules.length === 1 ? 'rule' : 'rules'}
                   </span>
                 </button>

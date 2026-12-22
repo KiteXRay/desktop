@@ -7,7 +7,6 @@ interface NetworkChartProps {
   currentDownload: number; // KB/s
   currentUpload: number; // KB/s
   height?: number;
-  live?: boolean;
 }
 
 const pointsCount = 60;
@@ -15,10 +14,10 @@ const pointsCount = 60;
 // Keep in sync with --color-down / --color-up / --color-line in index.css
 const DOWN = { stroke: '#3cc7e6', fill: '60, 199, 230' };
 const UP = { stroke: '#a78bfa', fill: '167, 139, 250' };
-const GRID = '#2e3450';
+const GRID = '#222636';
 
 export const NetworkChart: React.FC<NetworkChartProps> = React.memo(
-  ({ downloadHistory, uploadHistory, currentDownload, currentUpload, height = 130, live = false }) => {
+  ({ downloadHistory, uploadHistory, currentDownload, currentUpload, height = 130 }) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
     const [width, setWidth] = useState(0);
@@ -35,7 +34,7 @@ export const NetworkChart: React.FC<NetworkChartProps> = React.memo(
       return () => ro.disconnect();
     }, []);
 
-    const { uploadPoints, downloadPoints, maxY } = useMemo(() => {
+    const { uploadPoints, downloadPoints, maxY, peak } = useMemo(() => {
       const ups = [...(uploadHistory || [])];
       const downs = [...(downloadHistory || [])];
 
@@ -45,9 +44,9 @@ export const NetworkChart: React.FC<NetworkChartProps> = React.memo(
       const upKBs = ups.slice(-pointsCount).map(v => v * 1024);
       const downKBs = downs.slice(-pointsCount).map(v => v * 1024);
 
-      const maxVal = Math.max(...upKBs, ...downKBs, currentUpload, currentDownload, 10);
+      const peak = Math.max(...upKBs, ...downKBs, currentUpload, currentDownload);
 
-      return { uploadPoints: upKBs, downloadPoints: downKBs, maxY: maxVal * 1.15 };
+      return { uploadPoints: upKBs, downloadPoints: downKBs, maxY: Math.max(peak, 10) * 1.15, peak };
     }, [uploadHistory, downloadHistory, currentUpload, currentDownload]);
 
     useEffect(() => {
@@ -74,10 +73,8 @@ export const NetworkChart: React.FC<NetworkChartProps> = React.memo(
       ctx.clearRect(0, 0, w, height);
 
       // Grid
-      ctx.setLineDash([2, 4]);
       ctx.strokeStyle = GRID;
       ctx.lineWidth = 1;
-      ctx.globalAlpha = 0.6;
       [0.25, 0.5, 0.75].forEach(f => {
         const y = Math.round(chartHeight * f) + 0.5;
         ctx.beginPath();
@@ -85,8 +82,6 @@ export const NetworkChart: React.FC<NetworkChartProps> = React.memo(
         ctx.lineTo(w, y);
         ctx.stroke();
       });
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
 
       const drawCurve = (data: number[]) => {
         const step = w / (data.length - 1);
@@ -105,7 +100,7 @@ export const NetworkChart: React.FC<NetworkChartProps> = React.memo(
 
       const series = (data: number[], color: { stroke: string; fill: string }) => {
         const grad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-        grad.addColorStop(0, `rgba(${color.fill}, 0.28)`);
+        grad.addColorStop(0, `rgba(${color.fill}, 0.18)`);
         grad.addColorStop(1, `rgba(${color.fill}, 0)`);
         ctx.beginPath();
         drawCurve(data);
@@ -135,28 +130,21 @@ export const NetworkChart: React.FC<NetworkChartProps> = React.memo(
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-3">
           <div className="flex items-center gap-4 text-xs">
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-sm bg-down" />
+              <span className="w-2 h-2 rounded-full bg-down" />
               <span className="text-fg-muted">Down</span>
-              <span className="font-mono tabular text-fg">{formatSpeed(currentDownload)}</span>
+              <span className="tabular text-fg min-w-[68px]">{formatSpeed(currentDownload)}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-sm bg-up" />
+              <span className="w-2 h-2 rounded-full bg-up" />
               <span className="text-fg-muted">Up</span>
-              <span className="font-mono tabular text-fg">{formatSpeed(currentUpload)}</span>
+              <span className="tabular text-fg min-w-[68px]">{formatSpeed(currentUpload)}</span>
             </div>
           </div>
-          <div className="text-[11px] font-mono tabular text-fg-subtle">scale {formatSpeed(maxY)}</div>
+          <div className="text-[11px] tabular text-fg-subtle">Last 60 s · peak {formatSpeed(peak)}</div>
         </div>
 
         <div ref={containerRef} className="relative w-full overflow-hidden" style={{ height }}>
           <canvas ref={canvasRef} className="block" />
-          {!live && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-[11px] text-fg-subtle bg-raised/80 px-2 py-1 rounded-md border border-line">
-                Live graph appears while this profile is connected
-              </span>
-            </div>
-          )}
         </div>
       </div>
     );

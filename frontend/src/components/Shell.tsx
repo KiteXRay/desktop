@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Globe, Info, Layers, LogOut, Network, Power, Server, Settings } from 'lucide-react';
+import { ArrowDown, ArrowUp, Globe, Info, Layers, LogOut, Network, Plus, Power, Server, Settings } from 'lucide-react';
 import type { ConnectionDTO, StatsDTO, TunnelMode } from '../types';
 import { formatSpeed } from '../utils/formatters';
 import { Button, Segmented, StatusDot, cx } from './ui';
@@ -34,12 +34,11 @@ function RailButton({
       aria-current={active ? 'page' : undefined}
       className={cx(
         'relative w-10 h-10 rounded-lg flex items-center justify-center transition-colors duration-150',
-        active && 'bg-accent/14 text-accent-text',
+        active && 'bg-hover text-fg',
         !active && tone === 'default' && 'text-fg-subtle hover:text-fg hover:bg-hover',
         !active && tone === 'danger' && 'text-fg-subtle hover:text-danger hover:bg-danger/10',
       )}
     >
-      {active && <span className="absolute -left-2 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-accent-text" aria-hidden />}
       <Icon className="w-[18px] h-[18px]" />
       {badge && (
         <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-accent-text ring-2 ring-surface" aria-label="Update available" />
@@ -68,7 +67,7 @@ export function NavRail({
         src="/icon.png"
         alt="Kite"
         draggable={false}
-        className="w-8 h-8 rounded-lg object-cover mb-3 shadow-[0_4px_14px_-4px_rgb(116_102_242/0.55)]"
+        className="w-8 h-8 rounded-lg object-cover mb-3"
       />
       <RailButton icon={Server} label="Profiles" active={view === 'profiles'} onClick={() => onNavigate('profiles')} />
       <RailButton icon={Settings} label="Settings" active={view === 'settings'} onClick={() => onNavigate('settings')} />
@@ -134,7 +133,7 @@ export function ConnectionBar({
 
   const headline =
     state === 'connected'
-      ? 'Protected'
+      ? 'Connected'
       : state === 'connecting'
         ? 'Connecting…'
         : state === 'disconnecting'
@@ -147,67 +146,47 @@ export function ConnectionBar({
       : activeConnection
         ? activeConnection.label
         : targetConnection
-          ? `Ready · ${targetConnection.label}`
+          ? targetConnection.label
           : 'Add a profile to get started';
 
-  return (
-    <header
-      className={cx(
-        'relative shrink-0 flex items-center gap-3 px-4 h-[60px] border-b border-line bg-surface overflow-hidden',
-      )}
-    >
-      {/* Ambient connected glow */}
-      <div
-        aria-hidden
-        className={cx(
-          'pointer-events-none absolute inset-0 transition-opacity duration-500',
-          state === 'connected' ? 'opacity-100' : 'opacity-0',
-          'bg-[radial-gradient(60%_140%_at_0%_50%,rgb(52_211_154/0.10),transparent_70%)]',
-        )}
-      />
+  const actionTitle = activeConnection
+    ? `Disconnect from "${activeConnection.label}"`
+    : targetConnection
+      ? `Connect to "${targetConnection.label}"`
+      : 'Add a profile';
 
-      <div className="relative flex items-center gap-3 min-w-0 flex-1">
-        <div
-          className={cx(
-            'w-9 h-9 rounded-full flex items-center justify-center shrink-0 border transition-colors',
-            state === 'connected' && 'bg-ok/12 border-ok/35 text-ok',
-            (state === 'connecting' || state === 'disconnecting') && 'bg-warn/10 border-warn/30 text-warn',
-            state === 'idle' && 'bg-raised border-line text-fg-subtle',
-          )}
-        >
-          <Power className="w-4 h-4" strokeWidth={2.25} />
-        </div>
+  return (
+    <header className="shrink-0 flex items-center gap-3 pl-5 pr-4 h-[60px] border-b border-line bg-surface">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        <StatusDot state={state} className="w-2.5 h-2.5" />
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <StatusDot state={state} />
-            <span
-              className={cx(
-                'text-[13px] font-semibold leading-none',
-                state === 'connected' ? 'text-ok' : state === 'idle' ? 'text-fg' : 'text-warn',
-              )}
-            >
-              {headline}
-            </span>
-            {live && (
-              <span className="hidden lg:flex items-center gap-2.5 ml-2 text-[11px] font-mono tabular text-fg-muted">
-                <span className="flex items-center gap-1">
-                  <ArrowDown className="w-3 h-3 text-down" />
-                  {formatSpeed(activeStats.downloadSpeed)}
-                </span>
-                <span className="flex items-center gap-1">
-                  <ArrowUp className="w-3 h-3 text-up" />
-                  {formatSpeed(activeStats.uploadSpeed)}
-                </span>
-              </span>
+          <div
+            className={cx(
+              'text-[13px] font-semibold leading-tight truncate',
+              state === 'connected' ? 'text-ok' : state === 'idle' ? 'text-fg' : 'text-warn',
             )}
+          >
+            {headline}
           </div>
-          <div className="text-xs text-fg-muted truncate mt-1" title={subject}>
+          <div className="text-xs text-fg-muted leading-tight truncate mt-0.5" title={subject}>
             {subject}
           </div>
         </div>
+        {live && (
+          <div className="hidden lg:flex items-center gap-4 ml-4 pl-5 h-8 border-l border-line text-xs tabular text-fg shrink-0">
+            <span className="flex items-center gap-1.5 min-w-[84px]" title="Download speed">
+              <ArrowDown className="w-3.5 h-3.5 text-down" />
+              {formatSpeed(activeStats.downloadSpeed)}
+            </span>
+            <span className="flex items-center gap-1.5 min-w-[84px]" title="Upload speed">
+              <ArrowUp className="w-3.5 h-3.5 text-up" />
+              {formatSpeed(activeStats.uploadSpeed)}
+            </span>
+          </div>
+        )}
       </div>
 
-      <div className="relative flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
         <Segmented
           ariaLabel="Routing mode"
           options={MODE_OPTIONS}
@@ -218,21 +197,15 @@ export function ConnectionBar({
         <Button
           size="md"
           variant={activeConnection ? 'danger-soft' : 'primary'}
-          icon={Power}
+          icon={activeConnection || targetConnection ? Power : Plus}
           loading={isConnecting || (!!activeConnection && isDisconnecting)}
           onClick={onSmartConnect}
-          title={
-            activeConnection
-              ? `Disconnect from "${activeConnection.label}"`
-              : targetConnection
-                ? `Connect to "${targetConnection.label}"`
-                : 'Add a profile'
-          }
-          className="min-w-[44px] md:min-w-[112px]"
+          title={actionTitle}
+          aria-label={actionTitle}
+          collapseLabel
+          className="min-[520px]:min-w-[116px]"
         >
-          <span className="hidden md:inline">
-            {isConnecting ? 'Connecting' : activeConnection ? 'Disconnect' : targetConnection ? 'Connect' : 'Add profile'}
-          </span>
+          {isConnecting ? 'Connecting' : activeConnection ? 'Disconnect' : targetConnection ? 'Connect' : 'Add profile'}
         </Button>
       </div>
     </header>

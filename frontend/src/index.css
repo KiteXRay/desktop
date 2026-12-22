@@ -14,12 +14,12 @@
   --color-raised: #141723;
   --color-sunken: #0b0c13;
   --color-hover: #1a1e2d;
-  --color-line: #212537;
+  --color-line: #222636;
   --color-line-strong: #2e3450;
 
   --color-fg: #e8eaf4;
   --color-fg-muted: #9ea4bd;
-  --color-fg-subtle: #676d8c;
+  --color-fg-subtle: #8087a6;
 
   --color-accent: #7466f2;
   --color-accent-hover: #8577f7;
@@ -128,8 +128,11 @@ select:focus-visible {
   -webkit-user-select: text;
 }
 
+/* Windows reports "reduce" whenever its "Animation effects" setting is off (also
+   over RDP and in most VMs). Drop decorative motion there, but keep loading
+   indicators moving: a frozen spinner reads as a hang. */
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.animate-spin, .animate-pulse),
   *::before,
   *::after {
     animation-duration: 1ms !important;

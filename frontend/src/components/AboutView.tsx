@@ -3,18 +3,16 @@ import {
   ExternalLink,
   RefreshCw,
   CheckCircle2,
-  Sparkles,
   Download,
   Globe,
   Network,
   Layers,
   Bug,
   RotateCcw,
-  Stethoscope,
 } from 'lucide-react';
 import { api } from '../api/wails';
 import type { AppInfoDTO, ReleaseInfo, UpdateProgress } from '../types';
-import { Badge, Button, Callout, Card, Eyebrow, SectionTitle } from './ui';
+import { Button, Callout, Card, SectionTitle } from './ui';
 
 interface AboutViewProps {
   onResetTun?: () => void;
@@ -100,21 +98,14 @@ export const AboutView: React.FC<AboutViewProps> = ({
   return (
     <div className="max-w-3xl mx-auto px-5 py-6 flex flex-col gap-4 animate-fade-in">
       {/* Identity + updates */}
-      <Card className="relative overflow-hidden">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-[radial-gradient(closest-side,rgb(116_102_242/0.22),transparent)]"
-        />
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 right-24 w-64 h-64 rounded-full bg-[radial-gradient(closest-side,rgb(60_199_230/0.12),transparent)]" />
-        <div className="relative p-6 flex flex-col sm:flex-row sm:items-center gap-5">
-          <img src="/icon.png" alt="Kite" draggable={false} className="w-16 h-16 rounded-2xl object-cover shadow-[0_10px_28px_-8px_rgb(116_102_242/0.55)]" />
+      <Card>
+        <div className="p-6 flex flex-col sm:flex-row sm:items-center gap-5">
+          <img src="/icon.png" alt="Kite" draggable={false} className="w-16 h-16 rounded-2xl object-cover" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-semibold text-fg">{appInfo?.name || 'Kite'}</h1>
               {appInfo?.version && (
-                <Badge mono tone="accent">
-                  v{version}
-                </Badge>
+                <span className="text-xs text-fg-subtle tabular mt-1">v{version}</span>
               )}
             </div>
             <p className="text-xs text-fg-muted mt-1 leading-relaxed max-w-md">
@@ -137,13 +128,12 @@ export const AboutView: React.FC<AboutViewProps> = ({
           </div>
         </div>
 
-        <div className="relative border-t border-line px-6 py-3.5 flex flex-wrap items-center gap-3 min-h-[56px]">
+        <div className="border-t border-line px-6 py-3.5 flex flex-wrap items-center gap-3 min-h-[56px]">
           {updateStatus === 'available' && activeUpdateInfo ? (
             <>
-              <Sparkles className="w-4 h-4 text-accent-text shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-medium text-fg">
-                  Version <span className="font-mono">{activeUpdateInfo.latestVersion}</span> is available
+                  Version <span className="tabular">{activeUpdateInfo.latestVersion}</span> is available
                 </div>
                 <div className="text-[11px] text-fg-subtle truncate">{activeUpdateInfo.releaseTitle || 'Bug fixes and improvements'}</div>
               </div>
@@ -193,7 +183,6 @@ export const AboutView: React.FC<AboutViewProps> = ({
       {onResetTun && (
         <Card className="p-5">
           <SectionTitle
-            icon={Stethoscope}
             title="Diagnostics"
             description="If the network stops working after a crash or a forced shutdown, reset the virtual adapter and routing rules."
             actions={
@@ -205,26 +194,22 @@ export const AboutView: React.FC<AboutViewProps> = ({
         </Card>
       )}
 
-      {/* Modes */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {MODES.map(m => (
-          <Card key={m.title} className="p-4">
-            <m.icon className="w-4 h-4 text-accent-text" />
-            <div className="text-[13px] font-medium text-fg mt-2.5">{m.title}</div>
-            <p className="text-[11px] text-fg-muted mt-1 leading-relaxed">{m.body}</p>
-          </Card>
-        ))}
-      </div>
-
-      {/* Protocols */}
+      {/* Modes + protocols */}
       <Card className="p-5">
-        <Eyebrow>Supported protocols & transports</Eyebrow>
-        <div className="flex flex-wrap gap-1.5 mt-3">
-          {PROTOCOLS.map(p => (
-            <span key={p} className="h-6 px-2 inline-flex items-center rounded-md border border-line bg-sunken text-[11px] font-mono text-fg-muted">
-              {p}
-            </span>
+        <SectionTitle title="Routing modes" className="mb-3" />
+        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4">
+          {MODES.map(m => (
+            <div key={m.title}>
+              <dt className="flex items-center gap-2 text-xs font-medium text-fg">
+                <m.icon className="w-3.5 h-3.5 text-fg-subtle" />
+                {m.title}
+              </dt>
+              <dd className="text-xs text-fg-muted mt-1 leading-relaxed">{m.body}</dd>
+            </div>
           ))}
+        </dl>
+        <div className="mt-5 pt-4 border-t border-line">
+          <SectionTitle title="Supported protocols and transports" description={PROTOCOLS.join(', ')} />
         </div>
       </Card>
 

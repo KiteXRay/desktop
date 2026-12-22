@@ -1,38 +1,68 @@
 import React from 'react';
-import { Badge } from './ui';
+import { cx } from './ui';
 
-interface ProtocolBadgeProps {
+interface ProtocolSummaryProps {
   protocol?: string;
   tls?: string;
   flow?: string;
   network?: string;
   security?: string;
-  /** Show only the most important badges (protocol + security). */
+  /** Show only protocol and security. */
   minimal?: boolean;
+  className?: string;
 }
 
-export function protocolTone(protocol?: string): 'ok' | 'accent' | 'down' {
-  const p = (protocol || '').toLowerCase();
-  if (p === 'wireguard') return 'ok';
-  if (p === 'awg' || p === 'amneziawg') return 'down';
-  return 'accent';
+const PROTOCOL_NAMES: Record<string, string> = {
+  vless: 'VLESS',
+  vmess: 'VMess',
+  trojan: 'Trojan',
+  ss: 'Shadowsocks',
+  shadowsocks: 'Shadowsocks',
+  wireguard: 'WireGuard',
+  awg: 'AmneziaWG',
+  amneziawg: 'AmneziaWG',
+};
+
+const NETWORK_NAMES: Record<string, string> = {
+  ws: 'WebSocket',
+  grpc: 'gRPC',
+};
+
+export function protocolName(protocol?: string): string {
+  if (!protocol) return '';
+  return PROTOCOL_NAMES[protocol.toLowerCase()] ?? protocol.toUpperCase();
 }
 
-export const ProtocolBadges: React.FC<ProtocolBadgeProps> = ({ protocol, tls, flow, network, security, minimal = false }) => {
+/** One quiet line such as "VLESS · Reality · TCP"; only a missing TLS layer is coloured. */
+export const ProtocolSummary: React.FC<ProtocolSummaryProps> = ({
+  protocol,
+  tls,
+  flow,
+  network,
+  security,
+  minimal = false,
+  className,
+}) => {
   const sec = (security || '').toLowerCase();
   const tlsVal = (tls || '').toLowerCase();
+
+  const parts: Array<{ text: string; danger?: boolean }> = [];
+  if (protocol) parts.push({ text: protocolName(protocol) });
+  if (sec === 'reality') parts.push({ text: 'Reality' });
+  else if (tlsVal === 'tls') parts.push({ text: 'TLS' });
+  else if (tlsVal === 'none' && !security) parts.push({ text: 'No TLS', danger: true });
+  if (!minimal && network) parts.push({ text: NETWORK_NAMES[network.toLowerCase()] ?? network.toUpperCase() });
+  if (!minimal && flow) parts.push({ text: flow });
+  if (parts.length === 0) return null;
+
   return (
-    <div className="flex flex-wrap items-center gap-1 min-w-0">
-      {protocol && <Badge tone={protocolTone(protocol)}>{protocol}</Badge>}
-      {sec === 'reality' && <Badge tone="ok">Reality</Badge>}
-      {tlsVal === 'tls' && sec !== 'reality' && <Badge tone="down">TLS</Badge>}
-      {tlsVal === 'none' && !security && <Badge tone="danger">No TLS</Badge>}
-      {!minimal && network && <Badge>{network}</Badge>}
-      {!minimal && flow && (
-        <Badge mono className="max-w-[140px] truncate" title={flow}>
-          {flow}
-        </Badge>
-      )}
-    </div>
+    <span className={cx('truncate', className)}>
+      {parts.map((p, i) => (
+        <React.Fragment key={p.text}>
+          {i > 0 && ' · '}
+          <span className={cx(p.danger && 'text-danger')}>{p.text}</span>
+        </React.Fragment>
+      ))}
+    </span>
   );
 };

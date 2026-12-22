@@ -2,11 +2,9 @@ import React from 'react';
 import {
   Activity,
   ChevronRight,
-  HardDrive,
   LayoutList,
   List,
   Plus,
-  Rss,
   RotateCw,
   Search,
   SearchX,
@@ -82,33 +80,27 @@ function SubscriptionMeta({ sub }: { sub: Subscription }) {
   const pct = usage && usage.total > 0 ? Math.min(100, (usage.used / usage.total) * 100) : null;
   const expired = usage?.expire ? usage.expire * 1000 < Date.now() : false;
   return (
-    <div className="pl-[30px] pr-2 pb-1.5 -mt-0.5 flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-fg-subtle tabular">
+    <div className="pl-[28px] pr-2 pb-2 -mt-0.5 flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-fg-subtle tabular">
         <span title={sub.lastUpdated ? new Date(sub.lastUpdated * 1000).toLocaleString() : undefined}>
           Updated {formatRelativeTime(sub.lastUpdated)}
         </span>
         {usage && (usage.used > 0 || usage.total > 0) && (
-          <>
-            <span aria-hidden>·</span>
-            <span>
-              {formatBytes(usage.used, 1)}
-              {usage.total > 0 && ` of ${formatBytes(usage.total)}`}
-            </span>
-          </>
+          <span>
+            {formatBytes(usage.used, 1)}
+            {usage.total > 0 && ` of ${formatBytes(usage.total)}`}
+          </span>
         )}
         {usage?.expire ? (
-          <>
-            <span aria-hidden>·</span>
-            <span className={cx(expired && 'text-danger')}>
-              {expired ? 'expired' : 'until'} {formatDate(usage.expire)}
-            </span>
-          </>
+          <span className={cx(expired && 'text-danger')}>
+            {expired ? 'expired' : 'until'} {formatDate(usage.expire)}
+          </span>
         ) : null}
       </div>
       {pct !== null && (
         <div className="h-[3px] rounded-full bg-line overflow-hidden" title={`${pct.toFixed(0)}% of quota used`}>
           <div
-            className={cx('h-full rounded-full', pct > 90 ? 'bg-danger' : pct > 70 ? 'bg-warn' : 'bg-accent-text/70')}
+            className={cx('h-full rounded-full', pct > 90 ? 'bg-danger' : pct > 70 ? 'bg-warn' : 'bg-fg-subtle')}
             style={{ width: `${Math.max(2, pct)}%` }}
           />
         </div>
@@ -147,10 +139,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     return (
       <div className="h-full flex items-center justify-center p-8">
         <div className="max-w-sm w-full text-center flex flex-col items-center">
-          <div className="relative mb-5">
-            <div className="absolute -inset-8 rounded-full bg-[radial-gradient(closest-side,rgb(116_102_242/0.3),transparent)]" aria-hidden />
-            <img src="/icon.png" alt="" className="relative w-16 h-16 rounded-2xl object-cover" draggable={false} />
-          </div>
+          <img src="/icon.png" alt="" className="mb-5 w-16 h-16 rounded-2xl object-cover" draggable={false} />
           <h2 className="text-base font-semibold text-fg">No profiles yet</h2>
           <p className="text-xs text-fg-muted mt-1.5 leading-relaxed">
             Paste a connection link (VLESS, VMess, Trojan, Shadowsocks, WireGuard), import a <span className="font-mono">.conf</span> file,
@@ -174,12 +163,12 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   return (
     <div className="h-full grid grid-cols-1 md:grid-cols-[minmax(320px,5fr)_minmax(0,7fr)]">
       {/* ---------------- List pane ---------------- */}
-      <section aria-label="Profiles" className="flex flex-col min-h-0 md:border-r border-line bg-surface/40">
+      <section aria-label="Profiles" className="flex flex-col min-h-0 md:border-r border-line bg-surface">
         <div className="shrink-0 px-3 pt-3 pb-2 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-baseline gap-2 min-w-0">
               <h1 className="text-[13px] font-semibold text-fg">Profiles</h1>
-              <span className="text-[11px] font-mono tabular text-fg-subtle">
+              <span className="text-xs tabular text-fg-subtle">
                 {filtering ? `${matchCount}/${connections.length}` : connections.length}
               </span>
             </div>
@@ -197,7 +186,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                 onClick={onToggleCompact}
                 active={isCompactMode}
               />
-              <Button variant="primary" size="sm" icon={Plus} onClick={onAdd} className="ml-1">
+              <Button size="sm" icon={Plus} onClick={onAdd} className="ml-1">
                 Add
               </Button>
             </div>
@@ -241,15 +230,10 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                         <ChevronRight
                           className={cx('w-3.5 h-3.5 text-fg-subtle shrink-0 transition-transform duration-150', !isCollapsed && 'rotate-90')}
                         />
-                        {group.type === 'local' ? (
-                          <HardDrive className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
-                        ) : (
-                          <Rss className="w-3.5 h-3.5 text-warn/80 shrink-0" />
-                        )}
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-muted truncate">
+                        <span className="text-xs font-semibold text-fg-muted truncate" title={group.title}>
                           {group.title}
                         </span>
-                        <span className="text-[10px] font-mono tabular text-fg-subtle shrink-0">{group.items.length}</span>
+                        <span className="text-[11px] tabular text-fg-subtle shrink-0">{group.items.length}</span>
                       </button>
 
                       {group.type === 'subscription' && (
@@ -327,7 +311,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
       </section>
 
       {/* ---------------- Detail pane ---------------- */}
-      <section aria-label="Profile details" className="hidden md:block min-h-0 overflow-y-auto p-5">
+      <section aria-label="Profile details" className="hidden md:block min-h-0 overflow-y-auto p-6">
         {selectedConnection ? (
           <ProfileDetail
             key={selectedConnection.id}

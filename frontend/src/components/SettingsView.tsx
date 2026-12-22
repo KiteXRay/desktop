@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Globe, Network, Layers, RotateCcw, Terminal, ShieldCheck, Sliders, Power, Zap, Save } from 'lucide-react';
+import { Globe, Network, Layers, RotateCcw, Terminal, Sliders, Save } from 'lucide-react';
 import { api } from '../api/wails';
 import type { ProxyEndpointsDTO } from '../types';
 import { BridgeView } from './BridgeView';
@@ -23,35 +23,9 @@ const TABS: Array<{ id: SettingsTab; label: string; icon: React.ComponentType<{ 
   { id: 'bridge', label: 'Bridge rules', icon: Layers },
 ];
 
-function SettingRow({
-  icon: Icon,
-  title,
-  description,
-  control,
-  tone = 'accent',
-  on,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  title: React.ReactNode;
-  description: React.ReactNode;
-  control: React.ReactNode;
-  tone?: 'accent' | 'ok';
-  on?: boolean;
-}) {
+function SettingRow({ title, description, control }: { title: React.ReactNode; description: React.ReactNode; control: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3.5 px-4 py-3.5">
-      <div
-        className={cx(
-          'w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors',
-          on
-            ? tone === 'ok'
-              ? 'bg-ok/10 border-ok/30 text-ok'
-              : 'bg-accent/12 border-accent/30 text-accent-text'
-            : 'bg-sunken border-line text-fg-subtle',
-        )}
-      >
-        <Icon className="w-4 h-4" />
-      </div>
+    <div className="flex items-center gap-6 px-4 py-3.5">
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-medium text-fg">{title}</div>
         <p className="text-xs text-fg-muted mt-0.5 leading-relaxed">{description}</p>
@@ -266,10 +240,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tab, onTabChange, on
           {tab === 'general' && (
             <Card className="divide-y divide-line">
               <SettingRow
-                icon={Power}
                 title="Start on login"
                 description="Launch Kite in the background when you sign in to your desktop."
-                on={runOnStartup}
                 control={
                   <Switch
                     label="Start on login"
@@ -281,8 +253,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tab, onTabChange, on
                 }
               />
               <SettingRow
-                icon={Zap}
-                tone="ok"
                 title="Connect on launch"
                 description={
                   <>
@@ -292,11 +262,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tab, onTabChange, on
                     </span>
                   </>
                 }
-                on={autoConnectOnStartup}
                 control={
                   <Switch
                     label="Connect on launch"
-                    tone="ok"
                     checked={autoConnectOnStartup}
                     onChange={handleToggleAutoConnect}
                     loading={generalLoading === 'autoconnect'}
@@ -378,15 +346,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tab, onTabChange, on
             <div className="flex flex-col gap-4">
               <Card>
                 <SettingRow
-                  icon={ShieldCheck}
-                  tone="ok"
                   title="System proxy"
                   description="Registers Kite's local HTTP and SOCKS5 endpoints in the operating system's proxy settings, so browsers and proxy-aware apps use them without a TUN driver."
-                  on={systemProxyEnabled}
                   control={
                     <Switch
                       label="System proxy"
-                      tone="ok"
                       checked={systemProxyEnabled}
                       onChange={handleToggleSystemProxy}
                       loading={proxyLoading}

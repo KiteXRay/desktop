@@ -13,18 +13,16 @@ type IconType = React.ComponentType<{ className?: string; strokeWidth?: number }
 /* Buttons                                                             */
 /* ------------------------------------------------------------------ */
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-soft' | 'success' | 'warn';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-soft' | 'warn';
 type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent text-white hover:bg-accent-hover shadow-[0_1px_0_rgb(255_255_255/0.12)_inset,0_6px_16px_-6px_rgb(116_102_242/0.55)]',
+    'bg-accent text-white hover:bg-accent-hover',
   secondary: 'bg-raised text-fg border border-line hover:border-line-strong hover:bg-hover',
   ghost: 'text-fg-muted hover:text-fg hover:bg-hover',
   danger: 'bg-danger text-white hover:bg-[#f47e91]',
   'danger-soft': 'bg-danger/10 text-danger border border-danger/30 hover:bg-danger/18',
-  success:
-    'bg-ok text-[#04130d] hover:bg-[#52dcab] shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_6px_16px_-6px_rgb(52_211_154/0.5)]',
   warn: 'bg-warn text-[#1a1203] hover:bg-[#f5c46c]',
 };
 
@@ -33,6 +31,14 @@ const buttonSizes: Record<ButtonSize, string> = {
   sm: 'h-7 px-2.5 text-xs gap-1.5 rounded-md',
   md: 'h-8 px-3 text-xs gap-1.5 rounded-lg',
   lg: 'h-10 px-4 text-[13px] gap-2 rounded-lg',
+};
+
+/* Square, icon-only below 520px; regular padding and label from there up. */
+const collapsedSizes: Record<ButtonSize, string> = {
+  xs: 'h-6 w-6 min-[520px]:w-auto min-[520px]:px-2 text-[11px] gap-1 rounded-md',
+  sm: 'h-7 w-7 min-[520px]:w-auto min-[520px]:px-2.5 text-xs gap-1.5 rounded-md',
+  md: 'h-8 w-8 min-[520px]:w-auto min-[520px]:px-3 text-xs gap-1.5 rounded-lg',
+  lg: 'h-10 w-10 min-[520px]:w-auto min-[520px]:px-4 text-[13px] gap-2 rounded-lg',
 };
 
 const iconSizes: Record<ButtonSize, string> = {
@@ -48,6 +54,8 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   icon?: IconType;
   loading?: boolean;
   block?: boolean;
+  /** Collapse to a square icon-only button in narrow windows. Needs an icon and an aria-label. */
+  collapseLabel?: boolean;
 }
 
 export function Button({
@@ -56,6 +64,7 @@ export function Button({
   icon: Icon,
   loading = false,
   block = false,
+  collapseLabel = false,
   className,
   children,
   disabled,
@@ -67,9 +76,10 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex items-center justify-center font-medium select-none transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100',
+        'inline-flex items-center justify-center font-medium select-none transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:active:scale-100',
+        loading ? 'disabled:opacity-80' : 'disabled:opacity-50',
         buttonVariants[variant],
-        buttonSizes[size],
+        collapseLabel ? collapsedSizes[size] : buttonSizes[size],
         block && 'w-full',
         className,
       )}
@@ -81,7 +91,8 @@ export function Button({
         Icon && <Icon className={cx(iconSizes[size], 'shrink-0')} />
       )}
       {children !== undefined && children !== null && children !== false && (
-        <span className="truncate">{children}</span>
+        // Hide this wrapper itself, not a child: an empty flex item still takes the gap and shifts the icon.
+        <span className={cx('truncate', collapseLabel && 'hidden min-[520px]:inline')}>{children}</span>
       )}
     </button>
   );
@@ -132,7 +143,8 @@ export function IconButton({
       aria-pressed={active || undefined}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex items-center justify-center shrink-0 transition-colors duration-150 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-fg-muted',
+        'inline-flex items-center justify-center shrink-0 transition-colors duration-150 disabled:hover:bg-transparent disabled:hover:text-fg-muted',
+        !loading && !spin && 'disabled:opacity-40',
         iconButtonSizes[size],
         active ? 'bg-accent/15 text-accent-text hover:bg-accent/20' : iconButtonTones[tone],
         className,
@@ -297,7 +309,7 @@ export interface SegmentedProps<T extends string> {
   onChange: (value: T) => void;
   size?: 'sm' | 'md';
   block?: boolean;
-  /** Hide labels below the container's `sm` breakpoint (icons only). */
+  /** Hide labels below the `sm` breakpoint (icons only). */
   compactLabels?: boolean;
   ariaLabel?: string;
 }
@@ -455,7 +467,7 @@ export function SectionTitle({
 
 export function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <span className={cx('text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle', className)}>
+    <span className={cx('text-[11px] font-medium text-fg-subtle', className)}>
       {children}
     </span>
   );
@@ -520,10 +532,10 @@ export function EmptyState({
 }
 
 const pingToneClasses = {
-  idle: 'text-fg-subtle border-line bg-transparent hover:text-fg-muted hover:border-line-strong',
-  ok: 'text-ok border-ok/25 bg-ok/8 hover:bg-ok/14',
-  warn: 'text-warn border-warn/25 bg-warn/8 hover:bg-warn/14',
-  bad: 'text-danger border-danger/25 bg-danger/8 hover:bg-danger/14',
+  idle: 'text-fg-subtle hover:text-fg',
+  ok: 'text-ok',
+  warn: 'text-warn',
+  bad: 'text-danger',
 };
 
 export function PingChip({
@@ -548,18 +560,20 @@ export function PingChip({
       disabled={pinging}
       title={pinging ? 'Measuring latency…' : 'Measure latency'}
       className={cx(
-        'inline-flex items-center justify-center gap-1 border font-mono tabular transition-colors shrink-0',
-        size === 'sm' ? 'h-5 min-w-[54px] px-1.5 rounded text-[10px]' : 'h-7 min-w-[72px] px-2 rounded-md text-[11px]',
-        pinging ? 'text-accent-text border-accent/25 bg-accent/8' : pingToneClasses[tone],
+        'inline-flex items-center gap-1.5 font-medium tabular transition-colors shrink-0',
+        size === 'sm'
+          ? 'h-5 min-w-[52px] justify-end px-1.5 rounded text-[11px] hover:bg-hover'
+          : 'h-8 min-w-[76px] justify-center px-3 rounded-lg text-xs border border-line bg-raised hover:border-line-strong hover:bg-hover',
+        pinging ? 'text-fg-muted' : size === 'md' && tone === 'idle' ? 'text-fg' : pingToneClasses[tone],
       )}
     >
       {pinging ? (
         <>
-          <Loader2 className={cx(size === 'sm' ? 'w-2.5 h-2.5' : 'w-3 h-3', 'animate-spin')} />
-          <span>{size === 'sm' ? '' : 'Pinging'}</span>
+          <Loader2 className={cx(size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5', 'animate-spin')} />
+          {size === 'md' && <span>Pinging</span>}
         </>
       ) : (
-        <span>{pingLabel(ms)}</span>
+        <span>{size === 'md' && tone === 'idle' ? 'Ping' : pingLabel(ms)}</span>
       )}
     </button>
   );

@@ -1,3 +1,4 @@
+/** `decimals` applies from MB up; smaller units are always whole numbers. */
 export function formatBytes(bytes: number, decimals: number = 0): string {
   if (!bytes || bytes <= 0) return '0 B';
 
@@ -8,7 +9,7 @@ export function formatBytes(bytes: number, decimals: number = 0): string {
   if (i >= sizes.length) i = sizes.length - 1;
   const val = bytes / Math.pow(k, i);
 
-  if (decimals === 0) {
+  if (decimals === 0 || i < 2) {
     let rounded = Math.round(val);
     if (rounded >= 1024 && i < sizes.length - 1) {
       rounded = 1;
@@ -89,7 +90,7 @@ export function pingTone(ms: number | undefined): PingTone {
 }
 
 export function pingLabel(ms: number | undefined): string {
-  if (ms === undefined || ms === 0) return '— ms';
+  if (ms === undefined || ms === 0) return '—';
   if (ms < 0) return 'Timeout';
   return `${ms} ms`;
 }
