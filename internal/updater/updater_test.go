@@ -103,6 +103,30 @@ func TestSelectAsset(t *testing.T) {
 	}
 }
 
+// A release whose macOS build is missing must not offer another platform's file.
+func TestSelectAsset_DarwinIgnoresOtherPlatforms(t *testing.T) {
+	assets := []GitHubReleaseAsset{
+		{Name: "kite-amd64-installer.exe"},
+		{Name: "kite-linux-amd64.tar.gz"},
+		{Name: "kite_1.6.1_amd64.deb"},
+		{Name: "kite_1.6.1_arm64.deb"},
+		{Name: "kite-windows-amd64.zip"},
+		{Name: "checksums-macos.txt"},
+	}
+
+	for _, arch := range []string{"amd64", "arm64"} {
+		if got := SelectAsset(assets, "darwin", arch); got != nil {
+			t.Errorf("darwin/%s: expected no asset, got %q", arch, got.Name)
+		}
+
+		withDMG := append([]GitHubReleaseAsset{}, assets...)
+		withDMG = append(withDMG, GitHubReleaseAsset{Name: "kite-macos-universal.dmg"})
+		if got := SelectAsset(withDMG, "darwin", arch); got == nil || got.Name != "kite-macos-universal.dmg" {
+			t.Errorf("darwin/%s: expected the dmg, got %v", arch, got)
+		}
+	}
+}
+
 func TestParseExpectedChecksum(t *testing.T) {
 	content := `# SHA256 Checksums
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  kite-linux-amd64.tar.gz

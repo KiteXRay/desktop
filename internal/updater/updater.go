@@ -224,10 +224,13 @@ func SelectAsset(assets []GitHubReleaseAsset, goos, goarch string) *GitHubReleas
 				}
 			}
 		case "darwin":
-			if strings.HasSuffix(name, ".exe") || strings.Contains(name, "linux") {
+			// Accept only what a Mac can install. A release may be missing its
+			// macOS build, and names like kite_1.6.1_amd64.deb do not say "linux".
+			isMacName := strings.Contains(name, "mac") || strings.Contains(name, "darwin")
+			if !strings.HasSuffix(name, ".dmg") && !(strings.HasSuffix(name, ".zip") && isMacName) {
 				continue
 			}
-			if strings.Contains(name, "macos") || strings.Contains(name, "darwin") || strings.Contains(name, "mac") {
+			if isMacName {
 				score += 10
 			}
 			if strings.Contains(name, "universal") || strings.Contains(name, goarch) {
