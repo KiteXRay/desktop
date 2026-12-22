@@ -1,24 +1,13 @@
-## Kite v1.6.0
+## Kite v1.6.1
 
-### 🎨 New interface
-- **Redesigned app**: a sidebar for Profiles, Settings and About, plus a connection bar that always shows your status, live speed, routing mode and the Connect button.
-- **Settings is now a full page**: General, Tunnel, Proxy and Bridge rules are tabs instead of a pop-up window.
-- **Profiles**:
-  - Search profiles by name, host or protocol.
-  - Subscriptions show quota used and expiry date.
-  - Ping results appear row by row as they arrive.
-  - The details pane lists connection parameters, with secrets hidden until you reveal them.
-- **Safer actions**: deleting a profile or subscription now asks for confirmation.
-- **Fixes**:
-  - A blank rectangle no longer appears while scrolling on Linux.
-  - Copy to clipboard is more reliable.
-  - Notifications no longer disappear too early.
+### 🛠 Fixes
+- **Loading spinners**: they now spin on Windows even when "Animation effects" is turned off in system settings.
+- **Connect button**: the icon is centered in narrow windows.
+- **Traffic totals**: they now show decimals, so download and upload add up to the total.
 
-### 🔒 Security
-- **macOS**: closed a local privilege escalation in the `kite-tunnel` helper (`--fix-perms` now only touches Kite's own config folder).
-- **Subscriptions**: TLS certificates are now verified, and the subscription response is capped at 8 MB. Subscriptions served with a self-signed or invalid certificate will no longer update until the provider fixes its certificate.
-- **Updates**:
-  - An update is only installed if its SHA-256 checksum is available and matches.
-  - Updates are only downloaded from this project's GitHub releases, into a private temporary folder.
-- **Saved profiles**: the config folder and `connections.json` are now readable only by your user. Existing files are tightened automatically.
-- **Links**: release notes are sanitised before display, and only http/https links can be opened.
+### 🎨 Cleaner design
+- **Connection bar**: simpler status with the profile name and live speed.
+- **Profile list**: less clutter and more room for names and addresses. Each row shows total traffic; hover over it for the download and upload split.
+- **Details pane**: traffic and the live chart share one card, and the chart appears only while connected.
+- **Disconnect**: the button is red everywhere, including the connected profile in the list.
+- **Readability**: secondary text has more contrast, and Settings and About are simplified.
