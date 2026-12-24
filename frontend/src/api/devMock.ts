@@ -177,7 +177,7 @@ export function createDevMock() {
       }
     },
     GetStats: async (id: string) => ({ id, active: false, bytesRead: 0, bytesWritten: 0, uploadSpeed: 0, downloadSpeed: 0, readHistory: [], writeHistory: [] }),
-    GetAppInfo: async () => ({ name: 'Kite', version: '1.6.1', repoUrl: 'https://github.com/KiteXRay/desktop', os: 'linux', arch: 'amd64', description: '' }),
+    GetAppInfo: async () => ({ name: 'Kite', version: '1.6.2', repoUrl: 'https://github.com/KiteXRay/desktop', os: 'linux', arch: 'amd64', description: '' }),
     OpenURL: async (url: string) => window.open(url, '_blank'),
     GetClipboardText: async () => 'vless://3f1c9a52-1b7e-4a2d-9f0e-6c2b8d4e7a11@paste.example.com:443?security=reality#Pasted',
     ParseLinkPreview: async (link: string) => {
@@ -252,7 +252,7 @@ export function createDevMock() {
     LaunchAppWithProxy: async () => {},
     CheckForUpdate: async () => ({
       available: true,
-      currentVersion: '1.6.1',
+      currentVersion: '1.6.2',
       latestVersion: 'v1.7.0',
       releaseTitle: 'Kite 1.7.0',
       releaseNotes:

@@ -1,13 +1,8 @@
-## Kite v1.6.1
+## Kite v1.6.2
+
+### 🪁 New logo
+- **New look**: Kite has a new icon, a small orange kite with eyes. It replaces the old one in the app, launcher, taskbar and installer.
+- **Clearer tray icon**: the kite is awake and orange when you're connected, asleep and grey when you're not. The two old icons looked almost the same.
 
 ### 🛠 Fixes
-- **Loading spinners**: they now spin on Windows even when "Animation effects" is turned off in system settings.
-- **Connect button**: the icon is centered in narrow windows.
-- **Traffic totals**: they now show decimals, so download and upload add up to the total.
-
-### 🎨 Cleaner design
-- **Connection bar**: simpler status with the profile name and live speed.
-- **Profile list**: less clutter and more room for names and addresses. Each row shows total traffic; hover over it for the download and upload split.
-- **Details pane**: traffic and the live chart share one card, and the chart appears only while connected.
-- **Disconnect**: the button is red everywhere, including the connected profile in the list.
-- **Readability**: secondary text has more contrast, and Settings and About are simplified.
+- **Updates on macOS**: Kite no longer offers a file made for another system. If a release has no macOS version, it opens the release page instead.
