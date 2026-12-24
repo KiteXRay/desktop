@@ -2,7 +2,7 @@
 
 /* ------------------------------------------------------------------
    Kite design tokens
-   Dark-only palette derived from the app icon (ink navy, violet → cyan).
+   Dark-only palette (ink navy, violet accent).
    All components use these semantic tokens instead of raw Tailwind colors.
    ------------------------------------------------------------------ */
 @theme {
